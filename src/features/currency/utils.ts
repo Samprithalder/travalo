@@ -1,0 +1,40 @@
+import type { Currency } from './types';
+import { CURRENCY_MAP } from './currencies';
+
+/** Format number with locale-aware grouping, max 4 decimals, no trailing zeros */
+export function formatNumber(value: number, currency?: Currency): string {
+  const abs = Math.abs(value);
+  const decimals = abs >= 100 ? 0 : abs >= 1 ? 2 : abs >= 0.01 ? 3 : 4;
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimals,
+  }).format(value);
+  return currency ? `${currency.symbol}${formatted}` : formatted;
+}
+
+/** Parse input string to number, handling commas, currency symbols */
+export function parseAmount(input: string): number {
+  const cleaned = input.replace(/[^\d.-]/g, '');
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : 0;
+}
+
+/** Validate currency code exists in our list */
+export function isValidCurrency(code: string): boolean {
+  return code in CURRENCY_MAP;
+}
+
+/** Debounce helper for client-side rate refresh */
+export function debounce<T extends (...args: unknown[]) => unknown>(
+  fn: T,
+  ms: number
+): (...args: Parameters<T>) => void {
+  let timeoutId: ReturnType<typeof setTimeout>;
+  return (...args: Parameters<T>) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn(...args), ms);
+  };
+}
+
+/** Quick amount presets for travel */
+export const QUICK_AMOUNTS = [1, 5, 10, 25, 50, 100, 500] as const;
