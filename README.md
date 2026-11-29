@@ -86,6 +86,19 @@ src/
 - WebGPU shader <25 KB gzipped
 - Zero loading spinners on initial paint
 
+## Production Verification Checklist
+
+After deploying to Vercel, verify:
+
+- [ ] Production URL returns 200
+- [ ] Page loads without spinners (SSR rates visible immediately)
+- [ ] Converter works: input, swap, copy, quick amounts
+- [ ] WebGPU background renders (or CSS fallback in unsupported browsers)
+- [ ] Offline mode: disable network → converter works, badge appears
+- [ ] `prefers-reduced-motion` → animations disabled
+- [ ] Lighthouse Performance ≥ 95
+- [ ] No console errors
+
 ## License
 
 MIT
