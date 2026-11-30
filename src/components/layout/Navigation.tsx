@@ -6,7 +6,7 @@ export function Navigation() {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/80 backdrop-blur-sm">
       <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-16 items-center justify-between gap-4">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2" aria-label="Travalo home">
             <span className="text-xl font-display font-bold text-zinc-900 tracking-tight">Travalo</span>
