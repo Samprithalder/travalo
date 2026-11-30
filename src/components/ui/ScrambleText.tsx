@@ -1,44 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { cn } from '@/lib/clsx';
+import { spring } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/motion';
 
-// Refined easing: gentle acceleration, long smooth middle, soft deceleration
-// Cubic-bezier(0.33, 0.66, 0.66, 1) - more linear middle, gentle ends
-function easeOutRefined(t: number): number {
-  // Blend easeOutCubic (gentle) with linear for a long, constant-feeling middle
-  const smooth = 1 - Math.pow(1 - t, 3); // easeOutCubic
-  const linear = t;
-  // 55% smooth, 45% linear - keeps middle feeling steady but ends soft
-  return 0.55 * smooth + 0.45 * linear;
+const CHARS = '0123456789.,';
+
+interface ScrambleTextProps {
+  value: string;
+  className?: string;
+  duration?: number; // ms, default 300
+  scrambleDuration?: number; // ms, default 150
 }
 
-function parseNumeric(str: string): number | null {
-  const cleaned = str.replace(/[^\d.-]/g, '');
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : null;
-}
-
-function formatNumberWithPrecision(num: number, targetStr: string): string {
-  const decimals = targetStr.includes('.') ? targetStr.split('.')[1].length : 0;
-  return num.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
-
-export function ScrambleText({
-  value,
-  className,
-  duration = 1800,
-}: ScrambleTextProps) {
+export function ScrambleText({ value, className, duration = 300, scrambleDuration = 150 }: ScrambleTextProps) {
   const reduced = useReducedMotion();
   const [displayValue, setDisplayValue] = useState(value);
   const prevValueRef = useRef(value);
-  const rafRef = useRef<number | null>(null);
-  const startRef = useRef<number>(0);
-  const animatingRef = useRef(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (reduced || value === prevValueRef.current) {
@@ -49,75 +30,55 @@ export function ScrambleText({
 
     const from = prevValueRef.current;
     const to = value;
+    const maxLen = Math.max(from.length, to.length);
+    let elapsed = 0;
+    const frameTime = 16; // ~60fps
 
-    // Always use count-up for numeric values (odometer style)
-    const fromNum = parseNumeric(from);
-    const toNum = parseNumeric(to);
+    const animate = () => {
+      elapsed += frameTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const scrambleProgress = Math.min(elapsed / scrambleDuration, 1);
 
-    if (fromNum !== null && toNum !== null) {
-      // Numeric count-up animation
-      startRef.current = performance.now();
-      animatingRef.current = true;
+      let result = '';
+      for (let i = 0; i < maxLen; i++) {
+        const fromChar = from[i] ?? '';
+        const toChar = to[i] ?? '';
 
-      const tick = (now: number) => {
-        if (!animatingRef.current) return;
-        const elapsed = now - startRef.current;
-        const progress = Math.min(elapsed / duration, 1);
-        const easedProgress = easeOutRefined(progress);
-        const current = fromNum + (toNum - fromNum) * easedProgress;
-        setDisplayValue(formatNumberWithPrecision(current, to));
-        if (progress < 1) {
-          rafRef.current = requestAnimationFrame(tick);
+        if (progress >= 1) {
+          result += toChar;
+        } else if (scrambleProgress >= 1) {
+          // Transition phase: interpolate between from and to
+          const t = (progress - scrambleProgress / (duration / scrambleDuration)) / (1 - scrambleProgress / (duration / scrambleDuration));
+          result += t > 0.5 ? toChar : fromChar;
         } else {
-          animatingRef.current = false;
-          prevValueRef.current = to;
+          // Scramble phase: random chars
+          result += CHARS[Math.floor(Math.random() * CHARS.length)];
         }
-      };
-      rafRef.current = requestAnimationFrame(tick);
-
-      return () => {
-        animatingRef.current = false;
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      };
-    }
-
-    // Non-numeric fallback: simple cross-fade via direct swap
-    // (We don't have non-numeric content in this app, but kept for completeness)
-    startRef.current = performance.now();
-    animatingRef.current = true;
-
-    const tick = (now: number) => {
-      if (!animatingRef.current) return;
-      const elapsed = now - startRef.current;
-      const progress = Math.min(elapsed / 200, 1); // fast fade
-      if (progress >= 1) {
-        setDisplayValue(to);
-        animatingRef.current = false;
-        prevValueRef.current = to;
-      } else if (progress > 0.5) {
-        setDisplayValue(to);
       }
-      if (animatingRef.current) {
-        rafRef.current = requestAnimationFrame(tick);
+
+      setDisplayValue(result);
+
+      if (progress < 1) {
+        timeoutRef.current = setTimeout(animate, frameTime);
+      } else {
+        prevValueRef.current = to;
       }
     };
-    rafRef.current = requestAnimationFrame(tick);
+
+    animate();
 
     return () => {
-      animatingRef.current = false;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [value, duration, reduced]);
+  }, [value, duration, scrambleDuration, reduced]);
 
   return (
-    <span className={cn('tabular-nums font-mono inline-block', className)}>
+    <motion.span
+      className={cn('tabular-nums font-mono inline-block', className)}
+      animate={reduced ? undefined : { opacity: [0, 1] }}
+      transition={spring.soft}
+    >
       {displayValue}
-    </span>
+    </motion.span>
   );
-}
-
-interface ScrambleTextProps {
-  value: string;
-  className?: string;
-  duration?: number; // total ms for count-up
 }
