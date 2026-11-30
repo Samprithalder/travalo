@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Home, AlertCircle, RotateCcw } from 'lucide-react';
-import { cn } from '@/lib/clsx';
 import { Pressable } from '@/components/ui';
 import { FoilCard } from '@/components/ui';
 import { WebGPUBackground } from '@/components/background/WebGPUBackground';

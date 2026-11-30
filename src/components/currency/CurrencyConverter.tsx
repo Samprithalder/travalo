@@ -3,15 +3,20 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/clsx';
-import { Copy, ArrowRightLeft } from 'lucide-react';
-import { Pressable, MagneticButton, ScrambleText } from '@/components/ui';
+import { ArrowRightLeft } from 'lucide-react';
+import {
+  Pressable,
+  MagneticButton,
+  ScrambleText,
+  CopyButton,
+} from '@/components/ui';
 import { CurrencyDropdown } from './CurrencyDropdown';
 import { QuickAmountChips } from './QuickAmountChips';
 import { OfflineBadge } from './OfflineBadge';
 import { FoilCard } from '@/components/ui';
 import type { Currency, RateResponse, ConverterState } from '@/features/currency/types';
 import { convertAmount, getRate } from '@/features/currency/api';
-import { parseAmount, formatNumber } from '@/features/currency/utils';
+import { parseAmount, formatNumber, formatRate, toInputValue } from '@/features/currency/utils';
 import { getAllCurrencies, DEFAULT_FROM, DEFAULT_TO } from '@/features/currency/currencies';
 import { loadRates, saveRates, loadSelections, saveSelections, isCacheValid } from '@/features/currency/storage';
 import { spring, useReducedMotion, pressScale } from '@/lib/motion';
@@ -48,24 +53,53 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
   const [rates, setRates] = useState<Record<string, number>>(initialRates.rates);
   const [rateSource, setRateSource] = useState<'live' | 'fallback' | 'cache'>(initialRates.source);
   const [mounted, setMounted] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
 
-  // Sync rates from server props on mount
+  // Sync rates from server props on mount and persist them for offline use
   useEffect(() => {
     setRates(initialRates.rates);
     setRateSource(initialRates.source);
     setMounted(true);
 
-    // Check if we should show offline badge
-    const offline = !navigator.onLine && isCacheValid();
-    if (offline) {
+    // Persist server-provided rates so the converter genuinely works offline.
+    if (initialRates.source !== 'cache') {
+      saveRates(initialRates);
+    }
+
+    // Prefer a valid local cache when the network is unavailable.
+    const offline = !navigator.onLine;
+    setIsOnline(!offline);
+    if (offline && isCacheValid()) {
       const cached = loadRates();
       if (cached) {
         setRates(cached.rates);
         setRateSource('cache');
         setState((s) => ({ ...s, isOffline: true, lastUpdated: cached.timestamp }));
+        return;
       }
     }
+    if (offline) {
+      setState((s) => ({ ...s, isOffline: true }));
+    }
   }, [initialRates]);
+
+  // React to connectivity changes after mount.
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      setState((s) => ({ ...s, isOffline: false }));
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setState((s) => ({ ...s, isOffline: true }));
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   // Persist selections
   useEffect(() => {
@@ -79,7 +113,7 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
     const amount = parseAmount(state.fromAmount);
     if (amount === 0) return '0';
     const converted = convertAmount(amount, state.fromCurrency.code, state.toCurrency.code, rates);
-    return formatNumber(converted, state.toCurrency);
+    return formatNumber(converted);
   }, [state.fromAmount, state.fromCurrency.code, state.toCurrency.code, rates]);
 
   const currentRate = useMemo(() => {
@@ -101,48 +135,71 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
   }, [state.fromCurrency.code, state.toCurrency.code, rates]);
 
   const handleFromAmountChange = useCallback((value: string) => {
-    // Allow empty, decimals, numbers only
-    const cleaned = value.replace(/[^\d.]/g, '').replace(/\.(?=.*\.)/g, '');
+    // Keep digits and at most one decimal point. "1.2.3" becomes "1.23",
+    // never "12.3" (which the old regex produced).
+    const digits = value.replace(/[^\d.]/g, '');
+    const firstDot = digits.indexOf('.');
+    const cleaned =
+      firstDot === -1
+        ? digits
+        : `${digits.slice(0, firstDot)}.${digits.slice(firstDot + 1).replace(/\./g, '')}`;
     setState((s) => ({ ...s, fromAmount: cleaned }));
   }, []);
 
   const handleSwap = useCallback(() => {
-    setState((s) => ({
-      ...s,
-      fromCurrency: s.toCurrency,
-      toCurrency: s.fromCurrency,
-      fromAmount: s.toAmount.replace(/[^\d.]/g, ''),
-    }));
-  }, []);
+    setState((s) => {
+      // Use the exact converted value rather than the rounded display string,
+      // otherwise 100 USD → 91.79 EUR would swap to 91 EUR and lose precision.
+      const amount = parseAmount(s.fromAmount);
+      const converted = convertAmount(
+        amount,
+        s.fromCurrency.code,
+        s.toCurrency.code,
+        rates
+      );
+      return {
+        ...s,
+        fromCurrency: s.toCurrency,
+        toCurrency: s.fromCurrency,
+        fromAmount: toInputValue(converted),
+      };
+    });
+  }, [rates]);
 
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(state.toAmount.replace(/[^\d.]/g, ''));
-      toast.success('Copied to clipboard', {
-        description: `${state.toAmount} ${state.toCurrency.code}`,
-        duration: 2000,
-      });
-    } catch {
-      toast.error('Failed to copy');
-    }
+  const handleCopy = useCallback(() => {
+    toast.success('Copied to clipboard', {
+      description: `${state.toAmount} ${state.toCurrency.code}`,
+      duration: 2000,
+    });
   }, [state.toAmount, state.toCurrency.code]);
+
+  const handleCopyError = useCallback(() => {
+    toast.error('Could not copy', {
+      description: 'Your browser blocked clipboard access.',
+    });
+  }, []);
 
   const handleQuickSelect = useCallback((amount: number) => {
     setState((s) => ({ ...s, fromAmount: amount.toString() }));
   }, []);
 
   const handleRetry = useCallback(async () => {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) {
+      toast.error('You are offline', {
+        description: 'Reconnect to fetch the latest rates.',
+      });
+      return;
+    }
     try {
       const response = await fetch('/api/rates');
-      if (response.ok) {
-        const data = await response.json();
-        setRates(data.rates);
-        setRateSource(data.source);
-        saveRates(data);
-        setState((s) => ({ ...s, isOffline: false, lastUpdated: data.timestamp }));
-        toast.success('Rates updated');
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data: RateResponse = await response.json();
+      setRates(data.rates);
+      setRateSource(data.source);
+      saveRates(data);
+      setIsOnline(true);
+      setState((s) => ({ ...s, isOffline: false, lastUpdated: data.timestamp }));
+      toast.success('Rates updated');
     } catch {
       toast.error('Failed to refresh rates');
     }
@@ -242,8 +299,11 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
 
       {/* Converted Amount Display */}
       <div className="relative pt-4">
-        <div className="pl-12 pr-4">
-          <span className="absolute left-4 top-4 text-zinc-400 text-2xl font-medium">
+        <div id="to-amount" className="pl-12 pr-4">
+          <span
+            className="absolute left-4 top-4 text-zinc-400 text-2xl font-medium"
+            aria-hidden="true"
+          >
             {state.toCurrency.symbol}&nbsp;
           </span>
           <ScrambleText
@@ -255,24 +315,14 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
         </div>
         <div className="mt-3 flex items-center justify-end gap-3">
           <span className="text-sm text-zinc-500 tabular-nums font-mono">
-            1 {state.fromCurrency.code} = {formatNumber(currentRate, state.toCurrency)} {state.toCurrency.code}
+            1 {state.fromCurrency.code} = {formatRate(currentRate)} {state.toCurrency.code}
           </span>
-          <MagneticButton
-            variant="secondary"
-            size="sm"
-            onClick={handleCopy}
-            aria-label="Copy converted amount"
-            magneticStrength={0.15}
-          >
-            <motion.span
-              initial={{ scale: 1 }}
-              animate={{ scale: 1 }}
-              transition={reduced ? { duration: 0 } : spring.snappy}
-            >
-              <Copy className="h-4 w-4" />
-            </motion.span>
-            <span className="hidden sm:inline">Copy</span>
-          </MagneticButton>
+          <CopyButton
+            value={state.toAmount.replace(/,/g, '')}
+            label="Copy"
+            onCopied={handleCopy}
+            onError={handleCopyError}
+          />
         </div>
       </div>
 
@@ -282,7 +332,7 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
           Rate: {rateSource === 'live' ? 'Live' : rateSource === 'cache' ? 'Cached' : 'Fallback'} •{' '}
           Updated {state.lastUpdated ? new Date(state.lastUpdated).toLocaleString() : '—'}
         </span>
-        {rateSource !== 'live' && navigator.onLine && (
+        {rateSource !== 'live' && isOnline && (
           <Pressable variant="ghost" size="sm" onClick={handleRetry}>
             <RefreshCw className="h-3.5 w-3.5 mr-1" />
             Refresh

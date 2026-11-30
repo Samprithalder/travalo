@@ -51,7 +51,7 @@ export function QuickAmountChips({
         >
           <span className="tabular-nums font-mono">{fromCurrencySymbol}{amount}</span>
           <span className="ml-2 px-2 py-0.5 text-[10px] font-medium text-zinc-500 bg-zinc-100 rounded-full">
-            ≈{toCurrencySymbol}{formatQuick(convertedAmounts[amount])}
+            ≈{toCurrencySymbol}{formatQuick(convertedAmounts[amount] ?? 0)}
           </span>
         </motion.button>
       ))}
@@ -60,7 +60,9 @@ export function QuickAmountChips({
 }
 
 function formatQuick(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
   if (value >= 1000) return (value / 1000).toFixed(1) + 'k';
   if (value >= 1) return value.toFixed(2);
-  return value.toFixed(4);
+  if (value >= 0.01) return value.toFixed(4);
+  return value.toPrecision(3);
 }

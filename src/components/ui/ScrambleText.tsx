@@ -44,15 +44,15 @@ export function ScrambleText({ value, className, duration = 300, scrambleDuratio
         const fromChar = from[i] ?? '';
         const toChar = to[i] ?? '';
 
-        if (progress >= 1) {
+        if (progress >= 1 || scrambleProgress >= 1) {
+          // Settle on the real value once the scramble window has elapsed.
           result += toChar;
-        } else if (scrambleProgress >= 1) {
-          // Transition phase: interpolate between from and to
-          const t = (progress - scrambleProgress / (duration / scrambleDuration)) / (1 - scrambleProgress / (duration / scrambleDuration));
-          result += t > 0.5 ? toChar : fromChar;
         } else {
-          // Scramble phase: random chars
-          result += CHARS[Math.floor(Math.random() * CHARS.length)];
+          // Scramble phase: random chars (only for characters that will change)
+          result +=
+            fromChar === toChar && fromChar !== ''
+              ? fromChar
+              : CHARS[Math.floor(Math.random() * CHARS.length)];
         }
       }
 

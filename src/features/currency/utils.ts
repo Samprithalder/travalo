@@ -1,15 +1,28 @@
-import type { Currency } from './types';
 import { CURRENCY_MAP } from './currencies';
 
-/** Format number with locale-aware grouping, max 4 decimals, no trailing zeros */
-export function formatNumber(value: number, currency?: Currency): string {
+/** Format number with locale-aware grouping, max 4 decimals, no trailing zeros.
+ *  Never includes a currency symbol — the UI renders the symbol separately. */
+export function formatNumber(value: number): string {
   const abs = Math.abs(value);
   const decimals = abs >= 100 ? 0 : abs >= 1 ? 2 : abs >= 0.01 ? 3 : 4;
-  const formatted = new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
   }).format(value);
-  return currency ? `${currency.symbol}${formatted}` : formatted;
+}
+
+/** Format an exchange rate with enough precision to stay accurate. */
+export function formatRate(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(value);
+}
+
+/** Turn a number into a clean input string without grouping separators. */
+export function toInputValue(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '';
+  return String(Number(value.toFixed(6)));
 }
 
 /** Parse input string to number, handling commas, currency symbols */

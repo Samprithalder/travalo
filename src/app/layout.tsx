@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { Toaster } from 'sonner';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Travalo — Fast Currency Converter & Travel Companion',
   description: 'Instant, offline-capable currency conversion with live rates. Built for travelers.',
-  metadataBase: new URL('https://travalo.app'),
+  metadataBase: new URL(SITE_URL),
   openGraph: {
     title: 'Travalo — Fast Currency Converter & Travel Companion',
     description: 'Instant, offline-capable currency conversion with live rates. Built for travelers.',
@@ -61,6 +63,7 @@ export default function RootLayout({
     <html lang="en" className={fontClass}>
       <body className="min-h-screen flex flex-col antialiased">
         {children}
+        <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
   );

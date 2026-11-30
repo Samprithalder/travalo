@@ -1,4 +1,4 @@
-import { cn } from '@/lib/clsx';
+import Link from 'next/link';
 
 export function Footer() {
   const year = new Date().getFullYear();
@@ -11,12 +11,12 @@ export function Footer() {
             © {year} Travalo. Built for travelers.
           </p>
           <div className="flex items-center gap-6 text-sm">
-            <a href="/privacy" className="text-zinc-500 hover:text-zinc-700 transition-colors">
+            <Link href="/privacy" className="text-zinc-500 hover:text-zinc-700 transition-colors">
               Privacy
-            </a>
-            <a href="/terms" className="text-zinc-500 hover:text-zinc-700 transition-colors">
+            </Link>
+            <Link href="/terms" className="text-zinc-500 hover:text-zinc-700 transition-colors">
               Terms
-            </a>
+            </Link>
             <a
               href="https://github.com/Samprithalder/travalo"
               target="_blank"

@@ -113,6 +113,15 @@
     transform: translateX(100%);
   }
 
+  /* Hide scrollbars on the currency list while keeping it scrollable */
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Magnetic button subtle glow */
   .magnetic-glow {
     box-shadow: 0 0 0 1px var(--color-border-muted),

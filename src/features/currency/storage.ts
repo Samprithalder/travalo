@@ -53,6 +53,10 @@ export function loadSelections(): { fromCode: string; toCode: string } | null {
 
 export function isCacheValid(): boolean {
   if (typeof window === 'undefined') return false;
-  const lastFetch = Number(localStorage.getItem(STORAGE_KEYS.LAST_FETCH) ?? '0');
-  return Date.now() - lastFetch < CACHE_TTL_MS;
+  try {
+    const lastFetch = Number(localStorage.getItem(STORAGE_KEYS.LAST_FETCH) ?? '0');
+    return lastFetch > 0 && Date.now() - lastFetch < CACHE_TTL_MS;
+  } catch {
+    return false;
+  }
 }

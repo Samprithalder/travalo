@@ -90,11 +90,14 @@ export async function fetchRates(): Promise<RateResponse> {
     // Frankfurter returns: { amount: 1, base: "USD", date: "2024-01-15", rates: { EUR: 0.92, ... } }
     const rates = data.rates as Record<string, number>;
 
-    // Normalize to our currency codes, base USD
-    const normalized: Record<string, number> = { USD: 1 };
+    // Frankfurter only covers ~30 ECB currencies. Start from the fallback table
+    // so every currency in our list has a rate, then override with live values.
+    // Without this, unsupported currencies silently converted at a 1:1 rate.
+    const normalized: Record<string, number> = { ...FALLBACK_RATES, USD: 1 };
     for (const code of Object.keys(CURRENCY_MAP)) {
-      if (rates[code]) {
-        normalized[code] = rates[code];
+      const live = rates[code];
+      if (typeof live === 'number' && Number.isFinite(live) && live > 0) {
+        normalized[code] = live;
       }
     }
 

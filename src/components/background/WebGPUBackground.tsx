@@ -2,12 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/clsx';
-import { spring, useReducedMotion } from '@/lib/motion';
+import { useReducedMotion } from '@/lib/motion';
 
 interface WebGPUBackgroundProps {
   className?: string;
 }
 
+/**
+ * Animated WebGPU background with a CSS mesh-gradient fallback.
+ *
+ * The canvas is always mounted so the ref exists before the effect runs;
+ * previously it only rendered after WebGPU initialised, so the effect bailed
+ * out immediately and WebGPU could never start.
+ */
 export function WebGPUBackground({ className }: WebGPUBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [webgpuSupported, setWebgpuSupported] = useState(false);
@@ -17,65 +24,67 @@ export function WebGPUBackground({ className }: WebGPUBackgroundProps) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const canvasEl = canvas;
 
-    // Check WebGPU support
-    const navigatorWithGPU = navigator as Navigator & { gpu?: any };
-    if (!navigatorWithGPU.gpu) {
-      setWebgpuSupported(false);
-      return;
-    }
+    // Respect reduced-motion: keep the static gradient instead of animating.
+    if (reduced) return;
 
-    async function initWebGPU() {
+    const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+    if (!gpu) return;
+
+    let cancelled = false;
+    let animationId = 0;
+    let device: GPUDevice | null = null;
+    let uniformBuffer: GPUBuffer | null = null;
+    const listeners: Array<{
+      type: string;
+      handler: EventListener;
+      options?: AddEventListenerOptions;
+    }> = [];
+
+    const addListener = (
+      type: string,
+      handler: EventListener,
+      options?: AddEventListenerOptions
+    ) => {
+      canvasEl.addEventListener(type, handler, options);
+      listeners.push({ type, handler, options });
+    };
+
+    async function init() {
       try {
-        const adapter = await navigatorWithGPU.gpu!.requestAdapter({
-          powerPreference: 'low-power',
-        });
-        if (!adapter) {
-          setWebgpuSupported(false);
-          return;
-        }
+        const adapter = await gpu!.requestAdapter({ powerPreference: 'low-power' });
+        if (!adapter || cancelled) return;
 
-        const device = await adapter.requestDevice({
-          requiredLimits: {
-            maxTextureDimension2D: 2048,
-          },
-        });
+        device = await adapter.requestDevice();
+        if (cancelled || !device) return;
 
-        const context = canvas!.getContext('webgpu') as any;
-        if (!context) {
-          setWebgpuSupported(false);
-          return;
-        }
+        const context = canvasEl.getContext('webgpu');
+        if (!context) return;
 
-        const format = navigatorWithGPU.gpu!.getPreferredCanvasFormat();
-        context.configure({
-          device,
-          format,
-          alphaMode: 'opaque',
-        });
+        const format = gpu!.getPreferredCanvasFormat();
+        context.configure({ device, format, alphaMode: 'opaque' });
 
-        // Load shader
         const shaderResponse = await fetch('/shaders/mesh.wgsl');
+        if (!shaderResponse.ok) throw new Error('Shader failed to load');
         const shaderCode = await shaderResponse.text();
+        if (cancelled) return;
 
+        const shaderModule = device.createShaderModule({ code: shaderCode });
         const pipeline = device.createRenderPipeline({
           layout: 'auto',
-          vertex: {
-            module: device.createShaderModule({ code: shaderCode }),
-            entryPoint: 'vs_main',
-          },
+          vertex: { module: shaderModule, entryPoint: 'vs_main' },
           fragment: {
-            module: device.createShaderModule({ code: shaderCode }),
+            module: shaderModule,
             entryPoint: 'fs_main',
             targets: [{ format }],
           },
           primitive: { topology: 'triangle-list' },
         });
 
-        // Uniform buffer
-        const uniformBuffer = device.createBuffer({
+        uniformBuffer = device.createBuffer({
           size: 32,
-          usage: 0x0040 | 0x0008, // GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
 
         const bindGroup = device.createBindGroup({
@@ -83,117 +92,119 @@ export function WebGPUBackground({ className }: WebGPUBackgroundProps) {
           entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
         });
 
-        // Mouse tracking
         let mouseX = 0;
         let mouseY = 0;
-        const handleMouseMove = (e: MouseEvent) => {
-          const rect = canvas!.getBoundingClientRect();
+
+        const handleMouseMove: EventListener = (event) => {
+          const e = event as MouseEvent;
+          const rect = canvasEl.getBoundingClientRect();
           mouseX = e.clientX - rect.left;
           mouseY = e.clientY - rect.top;
         };
-        canvas!.addEventListener('mousemove', handleMouseMove);
-        canvas!.addEventListener('touchmove', (e) => {
-          const rect = canvas!.getBoundingClientRect();
+        const handleTouchMove: EventListener = (event) => {
+          const e = event as TouchEvent;
           const touch = e.touches[0];
+          if (!touch) return;
+          const rect = canvasEl.getBoundingClientRect();
           mouseX = touch.clientX - rect.left;
           mouseY = touch.clientY - rect.top;
-        }, { passive: true });
+        };
 
-        let startTime = performance.now();
-        let animationId: number;
+        addListener('mousemove', handleMouseMove);
+        addListener('touchmove', handleTouchMove, { passive: true });
+
+        const startTime = performance.now();
+        const uniforms = new Float32Array(8);
 
         function frame() {
-          const now = performance.now();
-          const time = (now - startTime) / 1000;
+          if (cancelled || !device || !uniformBuffer || !context) return;
 
-          // Resize canvas if needed
-          if (canvas!.width !== canvas!.clientWidth || canvas!.height !== canvas!.clientHeight) {
-            canvas!.width = canvas!.clientWidth;
-            canvas!.height = canvas!.clientHeight;
+          const time = (performance.now() - startTime) / 1000;
+
+          if (canvasEl.width !== canvasEl.clientWidth || canvasEl.height !== canvasEl.clientHeight) {
+            canvasEl.width = canvasEl.clientWidth;
+            canvasEl.height = canvasEl.clientHeight;
           }
 
-          // Update uniforms
-          const uniforms = new Float32Array(8); // 32 bytes
+          // WGSL layout: uTime f32 @0, uMouse vec2 @8, uResolution vec2 @16.
+          // Keep index 1 as padding so mouse lands on the 8-byte alignment.
           uniforms[0] = time;
-          uniforms[1] = mouseX;
-          uniforms[2] = mouseY;
-          uniforms[3] = 0; // padding
-          uniforms[4] = canvas!.width;
-          uniforms[5] = canvas!.height;
-          uniforms[6] = 0; // padding
-          uniforms[7] = 0; // padding
+          uniforms[1] = 0;
+          uniforms[2] = mouseX;
+          uniforms[3] = mouseY;
+          uniforms[4] = canvasEl.width;
+          uniforms[5] = canvasEl.height;
+          uniforms[6] = 0;
+          uniforms[7] = 0;
 
           device.queue.writeBuffer(uniformBuffer, 0, uniforms);
 
-          // Render
           const encoder = device.createCommandEncoder();
           const textureView = context.getCurrentTexture().createView();
           const pass = encoder.beginRenderPass({
-            colorAttachments: [{
-              view: textureView,
-              clearValue: { r: 0.98, g: 0.98, b: 0.97, a: 1.0 },
-              loadOp: 'clear',
-              storeOp: 'store',
-            }],
+            colorAttachments: [
+              {
+                view: textureView,
+                clearValue: { r: 0.98, g: 0.98, b: 0.97, a: 1 },
+                loadOp: 'clear',
+                storeOp: 'store',
+              },
+            ],
           });
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, bindGroup);
-          pass.draw(3); // Triangle
+          pass.draw(3);
           pass.end();
           device.queue.submit([encoder.finish()]);
 
           animationId = requestAnimationFrame(frame);
         }
 
-        animationId = requestAnimationFrame(frame);
         setWebgpuSupported(true);
-
-        return () => {
-          cancelAnimationFrame(animationId);
-          canvas!.removeEventListener('mousemove', handleMouseMove);
-          device.destroy();
-        };
-      } catch (err) {
-        console.warn('[Travalo] WebGPU init failed, falling back to CSS:', err);
-        setWebgpuError(true);
-        setWebgpuSupported(false);
+        animationId = requestAnimationFrame(frame);
+      } catch (error) {
+        console.warn('[Travalo] WebGPU init failed, falling back to CSS:', error);
+        if (!cancelled) {
+          setWebgpuError(true);
+          setWebgpuSupported(false);
+        }
       }
     }
 
-    initWebGPU();
-  }, []);
+    void init();
 
-  // CSS fallback styles
-  const fallbackStyle = {
-    background: `
-      radial-gradient(ellipse 80% 50% at 50% 0%, #E8F5E9 0%, transparent 70%),
-      radial-gradient(ellipse 60% 40% at 80% 20%, #C8E6C9 0%, transparent 60%),
-      radial-gradient(ellipse 50% 30% at 20% 80%, #A5D6A7 0%, transparent 50%),
-      #FAFAFA
-    `,
-    backgroundSize: '200% 200%',
-    animation: reduced ? 'none' : 'meshShift 20s ease-in-out infinite alternate',
-  };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(animationId);
+      for (const { type, handler, options } of listeners) {
+        canvasEl.removeEventListener(type, handler, options);
+      }
+      uniformBuffer?.destroy();
+      device?.destroy();
+    };
+  }, [reduced]);
+
+  const showFallback = !webgpuSupported || webgpuError;
 
   return (
     <div
       className={cn(
         'fixed inset-0 -z-10',
         'bg-[radial-gradient(ellipse_80%_50%_at_50%_0%,#E8F5E9_0%,transparent_70%),radial-gradient(ellipse_60%_40%_at_80%_20%,#C8E6C9_0%,transparent_60%),radial-gradient(ellipse_50%_30%_at_20%_80%,#A5D6A7_0%,transparent_50%),#FAFAFA]',
-        'bg-[size:200%_200%]',
-        reduced ? '' : 'animate-meshShift',
+        showFallback && 'bg-[size:200%_200%]',
+        showFallback && !reduced && 'animate-meshShift',
         className
       )}
-      style={!webgpuSupported && !webgpuError ? fallbackStyle : undefined}
       aria-hidden="true"
     >
-      {webgpuSupported && (
-        <canvas
-          ref={canvasRef}
-          className="w-full h-full"
-          aria-hidden="true"
-        />
-      )}
+      <canvas
+        ref={canvasRef}
+        className={cn(
+          'absolute inset-0 h-full w-full transition-opacity duration-500',
+          webgpuSupported ? 'opacity-100' : 'opacity-0'
+        )}
+        aria-hidden="true"
+      />
       <style jsx global>{`
         @keyframes meshShift {
           0% { background-position: 0% 50%; }
