@@ -1,25 +1,42 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { cn } from '@/lib/clsx';
-import { spring } from '@/lib/motion';
 import { useReducedMotion } from '@/lib/motion';
 
-const CHARS = '0123456789.,';
-
-interface ScrambleTextProps {
-  value: string;
-  className?: string;
-  duration?: number; // ms, default 300
-  scrambleDuration?: number; // ms, default 150
+function easeOutExpo(t: number): number {
+  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
 }
 
-export function ScrambleText({ value, className, duration = 300, scrambleDuration = 150 }: ScrambleTextProps) {
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function parseNumeric(str: string): number | null {
+  const cleaned = str.replace(/[^\d.-]/g, '');
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function formatNumberWithPrecision(num: number, targetStr: string): string {
+  const decimals = targetStr.includes('.') ? targetStr.split('.')[1].length : 0;
+  return num.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+export function ScrambleText({
+  value,
+  className,
+  duration = 1000,
+}: ScrambleTextProps) {
   const reduced = useReducedMotion();
   const [displayValue, setDisplayValue] = useState(value);
   const prevValueRef = useRef(value);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const startRef = useRef<number>(0);
+  const animatingRef = useRef(false);
 
   useEffect(() => {
     if (reduced || value === prevValueRef.current) {
@@ -30,55 +47,75 @@ export function ScrambleText({ value, className, duration = 300, scrambleDuratio
 
     const from = prevValueRef.current;
     const to = value;
-    const maxLen = Math.max(from.length, to.length);
-    let elapsed = 0;
-    const frameTime = 16; // ~60fps
 
-    const animate = () => {
-      elapsed += frameTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const scrambleProgress = Math.min(elapsed / scrambleDuration, 1);
+    // Always use count-up for numeric values (odometer style)
+    const fromNum = parseNumeric(from);
+    const toNum = parseNumeric(to);
 
-      let result = '';
-      for (let i = 0; i < maxLen; i++) {
-        const fromChar = from[i] ?? '';
-        const toChar = to[i] ?? '';
+    if (fromNum !== null && toNum !== null) {
+      // Numeric count-up animation
+      startRef.current = performance.now();
+      animatingRef.current = true;
 
-        if (progress >= 1 || scrambleProgress >= 1) {
-          // Settle on the real value once the scramble window has elapsed.
-          result += toChar;
+      const tick = (now: number) => {
+        if (!animatingRef.current) return;
+        const elapsed = now - startRef.current;
+        const progress = Math.min(elapsed / duration, 1);
+        const easedProgress = easeOutExpo(progress);
+        const current = fromNum + (toNum - fromNum) * easedProgress;
+        setDisplayValue(formatNumberWithPrecision(current, to));
+        if (progress < 1) {
+          rafRef.current = requestAnimationFrame(tick);
         } else {
-          // Scramble phase: random chars (only for characters that will change)
-          result +=
-            fromChar === toChar && fromChar !== ''
-              ? fromChar
-              : CHARS[Math.floor(Math.random() * CHARS.length)];
+          animatingRef.current = false;
+          prevValueRef.current = to;
         }
-      }
+      };
+      rafRef.current = requestAnimationFrame(tick);
 
-      setDisplayValue(result);
+      return () => {
+        animatingRef.current = false;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      };
+    }
 
-      if (progress < 1) {
-        timeoutRef.current = setTimeout(animate, frameTime);
-      } else {
+    // Non-numeric fallback: simple cross-fade via direct swap
+    // (We don't have non-numeric content in this app, but kept for completeness)
+    startRef.current = performance.now();
+    animatingRef.current = true;
+
+    const tick = (now: number) => {
+      if (!animatingRef.current) return;
+      const elapsed = now - startRef.current;
+      const progress = Math.min(elapsed / 200, 1); // fast fade
+      if (progress >= 1) {
+        setDisplayValue(to);
+        animatingRef.current = false;
         prevValueRef.current = to;
+      } else if (progress > 0.5) {
+        setDisplayValue(to);
+      }
+      if (animatingRef.current) {
+        rafRef.current = requestAnimationFrame(tick);
       }
     };
-
-    animate();
+    rafRef.current = requestAnimationFrame(tick);
 
     return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      animatingRef.current = false;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [value, duration, scrambleDuration, reduced]);
+  }, [value, duration, reduced]);
 
   return (
-    <motion.span
-      className={cn('tabular-nums font-mono inline-block', className)}
-      animate={reduced ? undefined : { opacity: [0, 1] }}
-      transition={spring.soft}
-    >
+    <span className={cn('tabular-nums font-mono inline-block', className)}>
       {displayValue}
-    </motion.span>
+    </span>
   );
+}
+
+interface ScrambleTextProps {
+  value: string;
+  className?: string;
+  duration?: number; // total ms for count-up
 }
