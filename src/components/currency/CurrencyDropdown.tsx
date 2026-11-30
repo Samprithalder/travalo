@@ -135,29 +135,29 @@ export function CurrencyDropdown({
       <Pressable
         variant="secondary"
         size="md"
-        className={cn('w-full justify-between', 'h-12 px-4', disabled && 'opacity-50')}
+        className={cn('w-full justify-between', 'h-12 pl-4 pr-3', disabled && 'opacity-50')}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={label}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="text-2xl opacity-90" role="img" aria-label={value.code}>
             {value.flag}
           </span>
-          <div className="flex-1 min-w-0 text-left">
+          <div className="min-w-0 flex-1 text-left">
             <p className="text-sm font-medium text-zinc-900 truncate">{value.code}</p>
             <p className="text-xs text-zinc-600 truncate">{value.name}</p>
           </div>
-          <motion.span
-            className="flex-shrink-0 text-zinc-400"
-            animate={{ rotate: isOpen ? 180 : 0 }}
-            transition={reduced ? { duration: 0 } : spring.stiff}
-          >
-            <ChevronDown className="h-5 w-5" />
-          </motion.span>
         </div>
+        <motion.span
+          className="ml-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-zinc-500"
+          animate={{ rotate: isOpen ? 180 : 0 }}
+          transition={reduced ? { duration: 0 } : spring.stiff}
+        >
+          <ChevronDown className="h-5 w-5" />
+        </motion.span>
       </Pressable>
 
       <AnimatePresence>
