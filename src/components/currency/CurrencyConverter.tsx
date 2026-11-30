@@ -195,7 +195,7 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
           value={state.fromAmount}
           onChange={(e) => handleFromAmountChange(e.target.value)}
           className={cn(
-            'w-full h-16 px-4 text-right text-3xl sm:text-4xl font-mono tabular-nums',
+            'w-full h-16 pl-12 pr-4 text-right text-3xl sm:text-4xl font-mono tabular-nums',
             'bg-transparent border-0 outline-none placeholder:text-zinc-400',
             'focus:ring-0'
           )}
@@ -203,6 +203,9 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
           aria-label={`Amount in ${state.fromCurrency.code}`}
           autoComplete="off"
         />
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-2xl font-medium">
+          {state.fromCurrency.symbol}&nbsp;
+        </span>
       </div>
 
       {/* Swap Button */}
@@ -239,7 +242,10 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
 
       {/* Converted Amount Display */}
       <div className="relative pt-4">
-        <div className="pl-4 pr-4">
+        <div className="pl-12 pr-4">
+          <span className="absolute left-4 top-4 text-zinc-400 text-2xl font-medium">
+            {state.toCurrency.symbol}&nbsp;
+          </span>
           <ScrambleText
             value={state.toAmount}
             className="text-3xl sm:text-4xl font-semibold text-zinc-900 text-right"

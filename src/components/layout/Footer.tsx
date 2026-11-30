@@ -18,7 +18,7 @@ export function Footer() {
               Terms
             </a>
             <a
-              href="https://github.com/samprit/travalo"
+              href="https://github.com/Samprithalder/travalo"
               target="_blank"
               rel="noopener noreferrer"
               className="text-zinc-500 hover:text-zinc-700 transition-colors"

@@ -130,7 +130,7 @@ export function CurrencyDropdown({
         }
       }}
     >
-      <span className="text-2xl" role="img" aria-label={currency.code}>
+      <span className="text-2xl opacity-50" role="img" aria-label={currency.code}>
         {currency.flag}
       </span>
       <div className="flex-1 min-w-0 text-left">
@@ -156,7 +156,7 @@ export function CurrencyDropdown({
         aria-label={label}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-2xl" role="img" aria-label={value.code}>
+          <span className="text-2xl opacity-50" role="img" aria-label={value.code}>
             {value.flag}
           </span>
           <div className="flex-1 min-w-0 text-left">
