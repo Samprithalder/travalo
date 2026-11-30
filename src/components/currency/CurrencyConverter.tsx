@@ -309,7 +309,7 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
           <ScrambleText
             value={state.toAmount}
             className="text-3xl sm:text-4xl font-semibold text-zinc-900 text-right"
-            duration={1000}
+            duration={1800}
           />
         </div>
         <div className="mt-3 flex items-center justify-end gap-3">
