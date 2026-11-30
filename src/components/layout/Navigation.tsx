@@ -1,12 +1,35 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { navigation, type NavItem } from '@/config/navigation';
 import { cn } from '@/lib/clsx';
 
 export function Navigation() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  // On the home page, the logo should glide back to the top instead of
+  // triggering a navigation that snaps the scroll position instantly.
+  const handleHomeClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      setOpen(false);
+      if (pathname === '/') {
+        event.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [pathname]
+  );
+
+  const isItemActive = useCallback(
+    (item: NavItem) =>
+      item.href === '/'
+        ? pathname === '/'
+        : pathname === item.href || pathname.startsWith(`${item.href}/`),
+    [pathname]
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 bg-white/80 backdrop-blur-sm">
@@ -17,7 +40,7 @@ export function Navigation() {
             href="/"
             className="flex items-center gap-2"
             aria-label="Travalo home"
-            onClick={() => setOpen(false)}
+            onClick={handleHomeClick}
           >
             <span className="text-xl font-display font-bold text-zinc-900 tracking-tight">Travalo</span>
             <span className="hidden sm:inline-block text-xs font-medium text-emerald-600 uppercase tracking-wider">
@@ -47,11 +70,12 @@ export function Navigation() {
                   href={item.href}
                   className={cn(
                     'text-sm font-medium transition-colors duration-150',
-                    item.active
+                    isItemActive(item)
                       ? 'text-emerald-600'
                       : 'text-zinc-600 hover:text-zinc-900'
                   )}
-                  aria-current={item.active ? 'page' : undefined}
+                  aria-current={isItemActive(item) ? 'page' : undefined}
+                  onClick={item.href === '/' ? handleHomeClick : undefined}
                 >
                   <span className="flex items-center gap-1.5">{item.label}</span>
                 </Link>
@@ -94,14 +118,14 @@ export function Navigation() {
                   ) : (
                     <Link
                       href={item.href}
-                      onClick={() => setOpen(false)}
+                      onClick={item.href === '/' ? handleHomeClick : () => setOpen(false)}
                       className={cn(
                         'flex items-center px-3 py-2 rounded-lg text-sm font-medium',
-                        item.active
+                        isItemActive(item)
                           ? 'bg-emerald-50 text-emerald-700'
                           : 'text-zinc-700 hover:bg-zinc-100'
                       )}
-                      aria-current={item.active ? 'page' : undefined}
+                      aria-current={isItemActive(item) ? 'page' : undefined}
                     >
                       {item.label}
                     </Link>

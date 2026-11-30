@@ -117,12 +117,12 @@ export function CurrencyDropdown({
 
   const renderItem = useCallback((currency: Currency) => (
     <div className="flex w-full items-center gap-3 px-4 py-3 text-left">
-      <span className="text-2xl opacity-50" role="img" aria-label={currency.code}>
+      <span className="text-2xl opacity-90" role="img" aria-label={currency.code}>
         {currency.flag}
       </span>
       <div className="flex-1 min-w-0">
         <p className="font-medium text-zinc-900 truncate">{currency.code}</p>
-        <p className="text-sm text-zinc-500 truncate">{currency.name}</p>
+        <p className="text-sm text-zinc-600 truncate">{currency.name}</p>
       </div>
       {currency.code === value.code && (
         <Check className="h-5 w-5 text-emerald-600 flex-shrink-0" />
@@ -143,12 +143,12 @@ export function CurrencyDropdown({
         aria-label={label}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-2xl opacity-50" role="img" aria-label={value.code}>
+          <span className="text-2xl opacity-90" role="img" aria-label={value.code}>
             {value.flag}
           </span>
           <div className="flex-1 min-w-0 text-left">
             <p className="text-sm font-medium text-zinc-900 truncate">{value.code}</p>
-            <p className="text-xs text-zinc-500 truncate">{value.name}</p>
+            <p className="text-xs text-zinc-600 truncate">{value.name}</p>
           </div>
           <motion.span
             className="flex-shrink-0 text-zinc-400"
