@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -34,25 +34,22 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  display: 'swap',
+const plusJakarta = localFont({
+  src: '../../public/fonts/PlusJakartaSans-Variable.ttf',
   variable: '--font-display',
-  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
 });
 
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
+const inter = localFont({
+  src: '../../public/fonts/Inter-Variable.ttf',
   variable: '--font-ui',
-  weight: ['400', '500', '600', '700'],
+  display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  display: 'swap',
+const jetbrainsMono = localFont({
+  src: '../../public/fonts/JetBrainsMono-Variable.ttf',
   variable: '--font-mono',
-  weight: ['400', '500', '600', '700'],
+  display: 'swap',
 });
 
 export default function RootLayout({
@@ -62,10 +59,6 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={fontClass}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      </head>
       <body className="min-h-screen flex flex-col antialiased">
         {children}
       </body>
