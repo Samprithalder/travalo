@@ -36,12 +36,12 @@ export default async function HomePage() {
           <p className="mt-8 text-center text-sm text-zinc-500">
             Rates from{' '}
             <a
-              href="https://currencyfreaks.com"
+              href="https://api.frankfurter.app"
               target="_blank"
               rel="noopener noreferrer"
               className="text-emerald-600 hover:underline font-medium"
             >
-              CurrencyFreaks
+              Frankfurter (ECB)
             </a>{' '}
             • Updated hourly • Cached for offline use
           </p>
