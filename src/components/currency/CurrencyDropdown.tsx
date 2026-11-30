@@ -233,8 +233,6 @@ export function CurrencyDropdown({
                 selectedIndex={selectedFilteredIndex}
                 onSelect={(index) => handleSelect(filtered[index])}
                 itemHeight={56}
-                visibleCount={6}
-                fadeStrength={0.85}
                 className="max-h-[336px]"
               />
             )}
