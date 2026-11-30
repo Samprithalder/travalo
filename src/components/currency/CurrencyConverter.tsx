@@ -203,9 +203,6 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
           aria-label={`Amount in ${state.fromCurrency.code}`}
           autoComplete="off"
         />
-        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 text-2xl font-medium">
-          {state.fromCurrency.symbol}
-        </span>
       </div>
 
       {/* Swap Button */}
@@ -242,10 +239,7 @@ export function CurrencyConverter({ initialRates }: CurrencyConverterProps) {
 
       {/* Converted Amount Display */}
       <div className="relative pt-4">
-        <div className="absolute left-4 top-4 text-zinc-400 text-2xl font-medium">
-          {state.toCurrency.symbol}
-        </div>
-        <div className="pl-10 pr-4">
+        <div className="pl-4 pr-4">
           <ScrambleText
             value={state.toAmount}
             className="text-3xl sm:text-4xl font-semibold text-zinc-900 text-right"
