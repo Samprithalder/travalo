@@ -1,32 +1,82 @@
 import type { RateResponse } from './types';
 import { CURRENCY_MAP } from './currencies';
 
-const CURRENCYFREAKS_URL = 'https://open-rates.currencyfreaks.com/v2.0/rates/latest';
+const FRANKFURTER_URL = 'https://api.frankfurter.app';
 const REVALIDATE_SECONDS = 3600; // 1 hour
 
-/** Static fallback rates (USD base) — updated periodically */
+/** Static fallback rates (USD base) — covers all currencies in our list */
 const FALLBACK_RATES: Record<string, number> = {
   USD: 1,
   EUR: 0.92,
   GBP: 0.79,
   JPY: 149.5,
-  AED: 3.67,
   CHF: 0.88,
   CAD: 1.36,
   AUD: 1.52,
-  SGD: 1.34,
   CNY: 7.24,
   INR: 83.1,
   KRW: 1320,
+  SGD: 1.34,
+  HKD: 7.78,
+  NZD: 1.62,
+  SEK: 10.6,
+  NOK: 10.8,
+  DKK: 6.85,
+  PLN: 3.95,
+  CZK: 22.8,
+  HUF: 365,
+  RON: 4.55,
+  BGN: 1.8,
+  HRK: 6.9,
+  RUB: 92,
+  TRY: 32,
+  ILS: 3.7,
+  AED: 3.67,
+  SAR: 3.75,
+  QAR: 3.64,
+  KWD: 0.306,
+  BHD: 0.376,
+  OMR: 0.385,
+  JOD: 0.709,
+  LBP: 89500,
+  EGP: 30.9,
+  MAD: 9.9,
+  TND: 3.1,
+  ZAR: 18.3,
+  NGN: 780,
+  KES: 129,
+  GHS: 12.5,
   BRL: 4.95,
   MXN: 17.8,
-  ZAR: 18.3,
+  ARS: 350,
+  CLP: 880,
+  COP: 3950,
+  PEN: 3.7,
+  UYU: 39.5,
+  VND: 24500,
+  THB: 35.5,
+  PHP: 56.5,
+  IDR: 15500,
+  MYR: 4.45,
+  PKR: 278,
+  BDT: 109,
+  LKR: 325,
+  NPR: 133,
+  UAH: 37.5,
+  BYN: 3.2,
+  GEL: 2.65,
+  AMD: 395,
+  AZN: 1.7,
+  KZT: 455,
+  UZS: 12500,
+  MNT: 3350,
+  TWD: 31.5,
 };
 
-/** Server-side fetch with caching and fallback */
+/** Server-side fetch with caching and fallback using Frankfurter API (free, no API key) */
 export async function fetchRates(): Promise<RateResponse> {
-  const apiKey = process.env.CURRENCYFREAKS_API_KEY;
-  const url = apiKey ? `${CURRENCYFREAKS_URL}?apikey=${apiKey}` : CURRENCYFREAKS_URL;
+  // Request USD as base currency
+  const url = `${FRANKFURTER_URL}/latest?from=USD`;
 
   try {
     const response = await fetch(url, {
@@ -37,13 +87,14 @@ export async function fetchRates(): Promise<RateResponse> {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     const data = await response.json();
-    const rates = data.rates as Record<string, string>;
+    // Frankfurter returns: { amount: 1, base: "USD", date: "2024-01-15", rates: { EUR: 0.92, ... } }
+    const rates = data.rates as Record<string, number>;
 
     // Normalize to our currency codes, base USD
     const normalized: Record<string, number> = { USD: 1 };
     for (const code of Object.keys(CURRENCY_MAP)) {
       if (rates[code]) {
-        normalized[code] = parseFloat(rates[code]);
+        normalized[code] = rates[code];
       }
     }
 
